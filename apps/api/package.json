@@ -8,7 +8,7 @@
     "start": "tsx src/main.ts",
     "index": "tsx src/main.ts --index-only",
     "serve": "tsx src/main.ts --serve-only",
-    "smoke": "tsx scripts/smoke.ts",
+    "once": "tsx src/main.ts --once",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts"
   },
