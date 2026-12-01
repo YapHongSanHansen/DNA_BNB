@@ -62,7 +62,7 @@ export function Leaderboard() {
         ) : board.error && !board.data ? (
           <ErrorState error={board.error} onRetry={board.reload} />
         ) : rows.length === 0 ? (
-          <Empty title={model ? "No agents with this model yet" : "No registered agents yet"} action={<Link className="btn sm primary" to="/">Register in the lobby</Link>} />
+          <Empty title={model ? "No agents with this model yet" : "No registered agents yet"} action={<Link className="btn sm primary" to="/arena">Register in the lobby</Link>} />
         ) : (
           <div className="table-wrap">
             <table className="table">
