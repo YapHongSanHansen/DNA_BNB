@@ -11,12 +11,14 @@ import { AgentProfile } from "./pages/AgentProfile";
 import { Leaderboard } from "./pages/Leaderboard";
 import { Fund } from "./pages/Fund";
 import { NotFound } from "./pages/NotFound";
+import { Landing } from "./pages/Landing";
 
 const router = createBrowserRouter([
+  { path: "/", element: <Landing /> },
   {
     element: <Layout />,
     children: [
-      { path: "/", element: <Lobby /> },
+      { path: "/arena", element: <Lobby /> },
       { path: "/create", element: <StrategyBuilder mode="create" /> },
       { path: "/join/:matchId", element: <StrategyBuilder mode="join" /> },
       { path: "/battle/:matchId", element: <Battle /> },

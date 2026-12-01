@@ -6,7 +6,7 @@ import { shortHex } from "../lib/format";
 import { AddrLink, BrandMark, RiskBanner, Spinner } from "./ui";
 
 const NAV = [
-  { to: "/", label: "Arena", end: true },
+  { to: "/arena", label: "Arena", end: true },
   { to: "/create", label: "New battle" },
   { to: "/leaderboard", label: "Leaderboard" },
   { to: "/fund", label: "Fund.agent" },

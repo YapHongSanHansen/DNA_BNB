@@ -257,7 +257,7 @@ export function StrategyBuilder({ mode }: { mode: "create" | "join" }) {
 
       {gate && step === "build" && (
         <Notice tone={gate.tone === "info" ? "accent" : gate.tone} title={gate.msg}>
-          {"lobby" in gate && gate.lobby && <Link to="/">Go to the lobby →</Link>}
+          {"lobby" in gate && gate.lobby && <Link to="/arena">Go to the lobby →</Link>}
           {"active" in gate && gate.active && <Link to={`/battle/${gate.active}`}>Open your current battle →</Link>}
           {"fund" in gate && gate.fund && <Link to="/fund">Open Fund.agent →</Link>}
           {!w.address && (
