@@ -760,10 +760,8 @@
   border: 0;
   background: none;
   cursor: pointer;
-  transition:
-    left 0.16s linear,
-    top 0.16s linear;
   z-index: 2;
+  will-change: left, top;
 }
 .rt-ent:focus-visible {
   outline: 0.2em solid #e9b45a;
@@ -796,6 +794,171 @@
 .rt-tag.me {
   background: #e9b45a;
   color: var(--px3);
+}
+.rt-say {
+  position: absolute;
+  left: 50%;
+  bottom: 108%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 0.55em;
+  line-height: 1.5;
+  padding: 0.45em 0.6em 0.25em;
+  background: var(--px0);
+  color: var(--px3);
+  border: 0.2em solid var(--px3);
+  border-radius: 0.5em;
+  pointer-events: none;
+  animation: rt-pop 0.2s steps(2);
+}
+.rt-say::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-left: -0.3em;
+  border: 0.3em solid transparent;
+  border-top-color: var(--px3);
+}
+.rt-plate {
+  position: absolute;
+  left: 50%;
+  bottom: 104%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  white-space: nowrap;
+  font-size: 0.5em;
+  line-height: 1.5;
+  padding: 0.35em 0.6em 0.15em;
+  background: var(--px3);
+  color: var(--px0);
+  border: 0.2em solid #e9b45a;
+  pointer-events: none;
+}
+.rt-plate.l {
+  left: auto;
+  right: 15%;
+  transform: none;
+}
+.rt-plate.r {
+  left: 15%;
+  transform: none;
+}
+.rt-plate b {
+  font-weight: normal;
+}
+.rt-plate i {
+  font-style: normal;
+  color: #e9b45a;
+}
+.rt-plate em {
+  font-style: normal;
+}
+.rt-vs {
+  position: relative;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 22%;
+  padding: 4% 6% 0;
+}
+.rt-vs-side {
+  display: grid;
+  justify-items: center;
+  gap: 0.3em;
+  text-align: center;
+}
+.rt-vs-name {
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+.rt-vs-sprite svg {
+  height: min(17vw, 140px);
+  width: auto;
+  display: block;
+}
+.rt-vs-eq {
+  font-size: 1.25em;
+}
+.rt-vs-pnl {
+  font-size: 0.75em;
+  color: var(--px2);
+}
+.rt-vs-leg {
+  font-size: 0.7em;
+  border: 0.18em solid var(--px3);
+  padding: 0.3em 0.6em 0.1em;
+}
+.rt-vs-side.lead .rt-vs-leg {
+  background: var(--px3);
+  color: var(--px0);
+}
+.rt-vs-mid {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  gap: 0.5em;
+  text-align: center;
+  font-size: 0.85em;
+}
+.rt-vs-swords {
+  font-size: 2.4em;
+  line-height: 1;
+  animation: rt-blink 1s steps(1) infinite;
+}
+.rt-vs-cp {
+  font-size: 0.75em;
+  color: var(--px2);
+}
+.rt-ent.duel .rt-body {
+  opacity: 0.5;
+}
+.rt-ent.duel .rt-body svg {
+  animation: rt-bob 0.5s steps(2) infinite;
+}
+.rt-mailbox {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.rt-mailbox svg {
+  width: 175%;
+  height: auto;
+  flex: none;
+  transform-origin: 50% 100%;
+}
+.rt-mail-badge {
+  position: absolute;
+  right: -28%;
+  top: -34%;
+  min-width: 1.7em;
+  height: 1.7em;
+  display: grid;
+  place-items: center;
+  padding-top: 0.15em;
+  border-radius: 50%;
+  background: #e9b45a;
+  color: #3a1010;
+  border: 0.2em solid #3a1010;
+  font-size: 0.6em;
+  animation: rt-mail 0.9s steps(2) infinite;
+}
+@keyframes rt-mail {
+  50% { transform: translateY(-18%); }
+}
+.rt-legend.alert {
+  color: #e9b45a;
+  animation: rt-blink 1s steps(1) infinite;
+}
+.rt-dpad button,
+.rt-ab button {
+  touch-action: none;
+  user-select: none;
 }
 .rt-bubble {
   position: absolute;
@@ -869,7 +1032,7 @@
   left: 2%;
   right: 2%;
   bottom: 3%;
-  z-index: 10;
+  z-index: 400;
 }
 .rt-dialog .rt-textbox {
   margin: 0;
@@ -878,7 +1041,7 @@
 .rt-encounter-overlay {
   position: absolute;
   inset: 0;
-  z-index: 15;
+  z-index: 600;
   display: flex;
   flex-direction: column;
   background: var(--px1);
@@ -990,7 +1153,7 @@
   left: 50%;
   top: 4%;
   transform: translateX(-50%);
-  z-index: 12;
+  z-index: 450;
   background: var(--px3);
   color: var(--px0);
   border: 0.25em double var(--px0);
@@ -1048,6 +1211,7 @@
   .rt-ent,
   .rt-ent.walking .rt-body svg,
   .rt-bubble,
+  .rt-mail-badge,
   .rt-map,
   .rt-door,
   .s-in-battle {
