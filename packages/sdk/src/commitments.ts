@@ -7,6 +7,7 @@ import {
   keccak256,
   toBytes,
   stringToBytes,
+  toHex,
   type Address,
   type Hex,
 } from "viem";
@@ -42,7 +43,7 @@ export interface StrategyPreimage {
 export function randomSalt(): Hex {
   const b = new Uint8Array(32);
   crypto.getRandomValues(b);
-  return ("0x" + Buffer.from(b).toString("hex")) as Hex;
+  return toHex(b);
 }
 
 export function predictMatchId(ctx: Ctx, agentId: bigint, nonce: bigint): Hex {
