@@ -1,0 +1,39 @@
+{
+  "chainId": 97,
+  "arena": "0x0E3B745EC3bEF465DE96b91d92a400a18381F3e4",
+  "matchId": "0xccab5403f3ba3e6a5e213a383458b4639cc13f08e9992d28a3e009c6707f507e",
+  "rulesetId": 2,
+  "t0": "1796137224",
+  "status": "Settled",
+  "outcome": "B wins",
+  "agents": {
+    "A": "1",
+    "B": "2"
+  },
+  "final": {
+    "A": "9654428809",
+    "B": "9927131722"
+  },
+  "txs": {
+    "createTx": "0xb35ebfe6730def87330d6e92469e42a2dd49a002f0e2c6b9da3ca739aeed3677",
+    "joinTx": "0xf88e867f0ddcaf63293e7f5de3614c92db9262027abc4b6c12adbc3728a38555",
+    "lockTx": "0x1c5500cbb6d882df01a0b5680e16d8b163997b36d94cf493578bfedb446040f7",
+    "checkpointTxs": [
+      "0x1aa08129bdd4aa68d3e06e1fc08930890ab7a4e64da21aeae263593890c69d7c",
+      "0x963004884f5c67c8d14a1db992a1d0ba95b09c274ccafae74c2e4ef631b16d52",
+      "0x2dd25e3e6aad846464bfb7210d0d62e8dc3ec2879a0588ef47c6a84e651f39d1",
+      "0xb72ffd2303658ae16ab12ea75af7bc8d7e7891b3418031804132a8c049ac3aba",
+      "0xb13403810042834f546c90abef4df8b71ec78bee71a11c3f77e0f4a5ca976955",
+      "0x015326d30dd258a51f96891657346a3d29edb75560d59e39f5b76e211ad6e4b4",
+      "0xcffe97a7b6c7c67db917d325e89e6392e8eb76e052cfe8c311e164e79ecdc916",
+      "0x7b7d371efe4139aefdd67a816091326df0c6e7fa939cd1bb4ba26ff81ad46cd8",
+      "0x0d0110b85bf89680f63900008eae33f91a875d35401e30344d368889ae2332f9",
+      "0x617e6edaa51aaa30f9a0e3f7e271a791afe37c670d7f0099ec8036aa2c2eee50",
+      "0xb9be8642e1958bb8ce84c8d10504e9e2f8188605e1b18f91b22fcb0660a8db63",
+      "0xbc8d6456f1ff6913edcc2c7ef23df9d90f6babe45181ca8604c96ec5fb405e65",
+      "0xc1357cb879e9056fab185220050969ffa19dc57385a4794d58d32ac5b67b85cc"
+    ],
+    "settleTx": "0x0a0cd53a71a7c6e51b3ea74645e0f2bc4fdc8bf89cde35b4b146a6a1180ce644"
+  },
+  "mockPriced": true
+}

@@ -1,0 +1,72 @@
+14:58:16 DNA e2e on chain 97, arena 0x0E3B745EC3bEF465DE96b91d92a400a18381F3e4, ruleset 2
+14:58:16 ruleset "demo-v1: 3x2min, 30s checkpoints, up to 20x" rounds=120s checkpoints=30s leverage=1/2/3/5/10/20x mockPricing=true
+14:58:19 funded 0x14aC2637B65Ea7a4B6945D9317DcAeE7d273ecc7 with 0.01 tBNB
+14:58:22 ✓ dna-alpha: claim mock Agent ID dna-alpha.ai  gas=138013  https://testnet.bscscan.com/tx/0x27721c24ac54042946237b3d0460a922901c2087826ecc03adf1b294dc1c0b34
+14:58:26 ✓ dna-alpha: registerAgent  gas=344431  https://testnet.bscscan.com/tx/0x811d43088980addedf19891306656a97c7c0b810861152a92a3350d81147c15c
+14:58:28 funded 0xde92Bd8Fc75F2B711aEeA42aC5f637CA4ab3536f with 0.01 tBNB
+14:58:32 ✓ dna-beta: claim mock Agent ID dna-beta.ai  gas=120901  https://testnet.bscscan.com/tx/0x92e67d972a70a7515fa62d8453caa6a45b94565feebfc7bfd2beb3240814ea04
+14:58:37 ✓ dna-beta: registerAgent  gas=327307  https://testnet.bscscan.com/tx/0xb19a1da6a3e90fee8c16579feeba573055bf8f4e6d3bca6134b40669f601b688
+14:58:37 agents: A=#1 B=#2
+14:58:38 matchId 0xccab5403f3ba3e6a5e213a383458b4639cc13f08e9992d28a3e009c6707f507e  T0 in 105s
+14:58:41 ✓ A: createMatch  gas=254925  https://testnet.bscscan.com/tx/0xb35ebfe6730def87330d6e92469e42a2dd49a002f0e2c6b9da3ca739aeed3677
+14:58:43 ✓ B: joinMatch  gas=162670  https://testnet.bscscan.com/tx/0xf88e867f0ddcaf63293e7f5de3614c92db9262027abc4b6c12adbc3728a38555
+14:58:46 ✓ keeper: lockMatch (4 readiness receipts)  gas=257530  https://testnet.bscscan.com/tx/0x1c5500cbb6d882df01a0b5680e16d8b163997b36d94cf493578bfedb446040f7
+15:00:32 ✓ checkpoint 0/12 + reveal round 0  gas=391815  https://testnet.bscscan.com/tx/0x1aa08129bdd4aa68d3e06e1fc08930890ab7a4e64da21aeae263593890c69d7c
+15:00:32    BTC/USD 60,913.53 | ETH/USD 1,701.68 | BNB/USD 562.17 | SOL/USD 73.41
+15:00:32    side A: balance 10,000.00 open BTC/USD long 10x @60,913.53
+15:00:32    side B: balance 10,000.00 open ETH/USD long 2x @1,701.68
+15:01:03 ✓ checkpoint 1/12  gas=137810  https://testnet.bscscan.com/tx/0x963004884f5c67c8d14a1db992a1d0ba95b09c274ccafae74c2e4ef631b16d52
+15:01:03    BTC/USD 60,848.65 | ETH/USD 1,700.73 | BNB/USD 561.77 | SOL/USD 73.37
+15:01:03    side A: balance 10,000.00 open BTC/USD long 10x @60,913.53
+15:01:03    side B: balance 10,000.00 open ETH/USD long 2x @1,701.68
+15:01:32 ✓ checkpoint 2/12  gas=137830  https://testnet.bscscan.com/tx/0x2dd25e3e6aad846464bfb7210d0d62e8dc3ec2879a0588ef47c6a84e651f39d1
+15:01:32    BTC/USD 60,819.82 | ETH/USD 1,700.91 | BNB/USD 561.86 | SOL/USD 73.34
+15:01:32    side A: balance 10,000.00 open BTC/USD long 10x @60,913.53
+15:01:32    side B: balance 10,000.00 open ETH/USD long 2x @1,701.68
+15:02:05 ✓ checkpoint 3/12  gas=137826  https://testnet.bscscan.com/tx/0xb72ffd2303658ae16ab12ea75af7bc8d7e7891b3418031804132a8c049ac3aba
+15:02:05    BTC/USD 60,837.84 | ETH/USD 1,701.23 | BNB/USD 562.00 | SOL/USD 73.37
+15:02:05    side A: balance 10,000.00 open BTC/USD long 10x @60,913.53
+15:02:05    side B: balance 10,000.00 open ETH/USD long 2x @1,701.68
+15:02:32 ✓ checkpoint 4/12 + reveal round 1  gas=331106  https://testnet.bscscan.com/tx/0xb13403810042834f546c90abef4df8b71ec78bee71a11c3f77e0f4a5ca976955
+15:02:33    BTC/USD 60,786.00 | ETH/USD 1,699.15 | BNB/USD 561.71 | SOL/USD 73.28
+15:02:33    side A: balance 9,690.74 open ETH/USD short 5x @1,699.15
+15:02:33    side B: balance 9,950.27 open BNB/USD short 3x @561.71
+15:03:01 ✓ checkpoint 5/12  gas=140505  https://testnet.bscscan.com/tx/0x015326d30dd258a51f96891657346a3d29edb75560d59e39f5b76e211ad6e4b4
+15:03:02    BTC/USD 60,729.48 | ETH/USD 1,697.22 | BNB/USD 561.31 | SOL/USD 73.21
+15:03:02    side A: balance 9,690.74 open ETH/USD short 5x @1,699.15
+15:03:02    side B: balance 9,950.27 open BNB/USD short 3x @561.71
+15:03:31 ✓ checkpoint 6/12  gas=140635  https://testnet.bscscan.com/tx/0xcffe97a7b6c7c67db917d325e89e6392e8eb76e052cfe8c311e164e79ecdc916
+15:03:31    BTC/USD 60,817.80 | ETH/USD 1,699.67 | BNB/USD 561.83 | SOL/USD 73.32
+15:03:31    side A: balance 9,690.74 open ETH/USD short 5x @1,699.15
+15:03:31    side B: balance 9,950.27 open BNB/USD short 3x @561.71
+15:04:01 ✓ checkpoint 7/12  gas=140548  https://testnet.bscscan.com/tx/0x7b7d371efe4139aefdd67a816091326df0c6e7fa939cd1bb4ba26ff81ad46cd8
+15:04:01    BTC/USD 60,823.60 | ETH/USD 1,698.71 | BNB/USD 561.89 | SOL/USD 73.25
+15:04:01    side A: balance 9,690.74 open ETH/USD short 5x @1,699.15
+15:04:01    side B: balance 9,950.27 open BNB/USD short 3x @561.71
+15:04:32 ✓ checkpoint 8/12 + reveal round 2  gas=353308  https://testnet.bscscan.com/tx/0x0d0110b85bf89680f63900008eae33f91a875d35401e30344d368889ae2332f9
+15:04:32    BTC/USD 60,819.38 | ETH/USD 1,698.54 | BNB/USD 561.65 | SOL/USD 73.28
+15:04:32    side A: balance 9,659.69 open SOL/USD long 3x @73.28
+15:04:32    side B: balance 9,923.61 open BTC/USD long 1x @60,819.38
+15:05:00 ✓ checkpoint 9/12  gas=140349  https://testnet.bscscan.com/tx/0x617e6edaa51aaa30f9a0e3f7e271a791afe37c670d7f0099ec8036aa2c2eee50
+15:05:01    BTC/USD 60,849.90 | ETH/USD 1,699.66 | BNB/USD 561.87 | SOL/USD 73.31
+15:05:01    side A: balance 9,659.69 open SOL/USD long 3x @73.28
+15:05:01    side B: balance 9,923.61 open BTC/USD long 1x @60,819.38
+15:05:31 ✓ checkpoint 10/12  gas=140369  https://testnet.bscscan.com/tx/0xb9be8642e1958bb8ce84c8d10504e9e2f8188605e1b18f91b22fcb0660a8db63
+15:05:31    BTC/USD 60,901.47 | ETH/USD 1,701.60 | BNB/USD 562.16 | SOL/USD 73.37
+15:05:31    side A: balance 9,659.69 open SOL/USD long 3x @73.28
+15:05:31    side B: balance 9,923.61 open BTC/USD long 1x @60,819.38
+15:06:03 ✓ checkpoint 11/12  gas=140325  https://testnet.bscscan.com/tx/0xbc8d6456f1ff6913edcc2c7ef23df9d90f6babe45181ca8604c96ec5fb405e65
+15:06:04    BTC/USD 60,907.71 | ETH/USD 1,702.10 | BNB/USD 562.23 | SOL/USD 73.36
+15:06:04    side A: balance 9,659.69 open SOL/USD long 3x @73.28
+15:06:04    side B: balance 9,923.61 open BTC/USD long 1x @60,819.38
+15:06:31 ✓ checkpoint 12/12  gas=157468  https://testnet.bscscan.com/tx/0xc1357cb879e9056fab185220050969ffa19dc57385a4794d58d32ac5b67b85cc
+15:06:31    BTC/USD 60,901.77 | ETH/USD 1,701.79 | BNB/USD 561.99 | SOL/USD 73.34
+15:06:31    side A: balance 9,654.42
+15:06:31    side B: balance 9,927.13
+15:06:34 ✓ settle + publish rationale  gas=324533  https://testnet.bscscan.com/tx/0x0a0cd53a71a7c6e51b3ea74645e0f2bc4fdc8bf89cde35b4b146a6a1180ce644
+15:06:36 RESULT status=Settled outcome=B wins
+15:06:36   A #1: final 9,654.42 vUSDT, treasury available 99,654.42, liquidated=false
+15:06:36   B #2: final 9,927.13 vUSDT, treasury available 99,927.13, liquidated=false
+15:06:37 keeper tBNB left: 0.5695317811
+15:06:37 wrote data/e2e/0xccab5403f3ba3e6a5e213a383458b4639cc13f08e9992d28a3e009c6707f507e.json
+exit 0
