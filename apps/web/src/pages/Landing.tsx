@@ -15,20 +15,31 @@ import { agentCreature, FUND_NPC, GUIDE, HELIX, JUDGE_NPC, OPERATOR_BACK, OPERAT
 import {
   COLS,
   ROWS,
+  ARENA_BOARD,
+  ARENA_EXIT,
+  ARENA_PLANTS,
   DESKS,
-  RING,
-  RING_SLOTS,
-  deskAt,
+  MAPS,
+  TOWN,
+  TOWN_BUILDING,
+  TOWN_DOOR,
+  TOWN_FIELD,
+  TOWN_GRASS,
+  TOWN_SIGN,
+  TOWN_TREES,
   dirTo,
+  doorAt,
   findPath,
-  inRing,
-  isWall,
+  inField,
   key,
+  same,
   spawnFor,
   step,
-  type DeskId,
   type Dir,
+  type MapId,
   type Pos,
+  type Prop,
+  type Rect,
 } from "../retro/world";
 import "../retro/retro.css";
 
@@ -245,19 +256,17 @@ function LoginIntro({ onEnter }: { onEnter: () => void }) {
   );
 }
 
-// ====================================================================== walkable arena
+// ====================================================================== walkable world
 
 interface Ent {
   id: string; // agentId or GUEST
+  map: MapId;
   pos: Pos;
   dir: Dir;
   walking: boolean;
 }
 
-type Dialog =
-  | { kind: "desk"; desk: DeskId }
-  | { kind: "agent"; id: string }
-  | { kind: "hint" };
+type Dialog = { kind: "prop"; prop: Prop } | { kind: "agent"; id: string } | { kind: "hint" };
 
 function ArenaWorld({ agents, loading, battles }: { agents: Agent[]; loading: boolean; battles: BattleRow[] }) {
   const navigate = useNavigate();
@@ -273,6 +282,7 @@ function ArenaWorld({ agents, loading, battles }: { agents: Agent[]; loading: bo
   const dialogRef = useRef(dialog);
   dialogRef.current = dialog;
   const pathRef = useRef<{ path: Pos[]; then?: () => void } | null>(null);
+  const [arrival, setArrival] = useState<string | null>(null);
 
   const settledKey = battles.filter((b) => b.status === "Settled").map((b) => b.matchId).join(",");
   const judge = usePoll(() => loadJudgeDesk(battles), [settledKey], 30_000);
@@ -280,66 +290,103 @@ function ArenaWorld({ agents, loading, battles }: { agents: Agent[]; loading: bo
   const fund = usePoll(() => (firstAgent ? loadFund(firstAgent) : Promise.resolve(null)), [firstAgent], 60_000);
 
   const byId = useMemo(() => new Map(agents.map((a) => [a.agentId, a])), [agents]);
+  const liveBattles = useMemo(() => battles.filter((b) => b.status === "Locked" || b.status === "Active"), [battles]);
 
-  // Battle ring placement: agents in the same live battle face each other.
-  const ringSpots = useMemo(() => {
+  // Agents in a live battle face each other on the outdoor battle field.
+  const fieldSpots = useMemo(() => {
     const spots = new Map<string, { pos: Pos; dir: Dir }>();
-    const live = battles.filter((b) => b.status === "Locked" || b.status === "Active");
-    live.slice(0, RING_SLOTS.length).forEach((b, i) => {
-      const [l, r] = RING_SLOTS[i]!;
-      if (b.agentA) spots.set(b.agentA, { pos: l, dir: "right" });
-      if (b.agentB) spots.set(b.agentB, { pos: r, dir: "left" });
+    const slots = TOWN.fieldSlots ?? [];
+    liveBattles.slice(0, slots.length).forEach((b, i) => {
+      const [l, r] = slots[i]!;
+      if (b.agentA && b.agentA !== playerId) spots.set(b.agentA, { pos: l, dir: "right" });
+      if (b.agentB && b.agentB !== playerId) spots.set(b.agentB, { pos: r, dir: "left" });
     });
     return spots;
-  }, [battles]);
+  }, [liveBattles, playerId]);
+
+  /** Agents waiting for a challenger hang out inside the arena; everyone else roams the town. */
+  const homeMap = useCallback((a: Agent): MapId => (a.status === "WAITING" ? "arena" : "town"), []);
 
   // Sync entities with the agent list (spawn new ones, keep existing positions).
   useEffect(() => {
     setEnts((prev) => {
       const next: Record<string, Ent> = {};
-      const taken = new Set<string>();
-      const ids = [...agents.map((a) => a.agentId), ...(myId ? [] : [GUEST])];
-      for (const id of ids) {
-        const ring = ringSpots.get(id);
-        const old = prev[id];
-        let pos = ring?.pos ?? (old && !inRing(old.pos) ? old.pos : undefined);
-        if (!pos || taken.has(key(pos))) pos = id === GUEST ? { x: 9, y: 5 } : spawnFor(id, taken);
-        if (taken.has(key(pos))) pos = spawnFor(id + "*", taken);
-        taken.add(key(pos));
-        next[id] = { id, pos, dir: ring?.dir ?? old?.dir ?? "down", walking: false };
+      const taken: Record<MapId, Set<string>> = { town: new Set(), arena: new Set() };
+      const add = (e: Ent) => {
+        taken[e.map].add(key(e.pos));
+        next[e.id] = e;
+      };
+      // The player keeps wherever they walked to.
+      add(prev[playerId] ?? { id: playerId, map: "town", pos: TOWN.start, dir: "down", walking: false });
+      for (const a of agents) {
+        if (a.agentId === playerId) continue;
+        const field = fieldSpots.get(a.agentId);
+        const map: MapId = field ? "town" : homeMap(a);
+        const old = prev[a.agentId];
+        let pos = field?.pos;
+        if (!pos && old && old.map === map && !inField(MAPS[map], old.pos)) pos = old.pos;
+        if (!pos || taken[map].has(key(pos))) pos = spawnFor(MAPS[map], a.agentId, taken[map]);
+        add({ id: a.agentId, map, pos, dir: field?.dir ?? old?.dir ?? "down", walking: false });
       }
       return next;
     });
-  }, [agents, ringSpots, myId]);
+  }, [agents, fieldSpots, homeMap, playerId]);
 
-  const occupied = useCallback((p: Pos, except?: string) => {
-    for (const e of Object.values(entsRef.current)) if (e.id !== except && e.pos.x === p.x && e.pos.y === p.y) return true;
+  const here: MapId = ents[playerId]?.map ?? "town";
+  const mapDef = MAPS[here];
+
+  const occupied = useCallback((m: MapId, p: Pos, except?: string) => {
+    for (const e of Object.values(entsRef.current)) if (e.id !== except && e.map === m && same(e.pos, p)) return true;
     return false;
   }, []);
 
   const blockedFor = useCallback(
-    (id: string) => (p: Pos) => isWall(p) || (inRing(p) && !ringSpots.has(id)) || occupied(p, id),
-    [occupied, ringSpots],
+    (id: string, m: MapId) => (p: Pos) => {
+      const def = MAPS[m];
+      if (def.solid(p)) return true;
+      if (doorAt(def, p) && id !== playerId) return true; // only the player uses doors
+      if (inField(def, p) && !fieldSpots.has(id)) return true; // only battlers stand on the field
+      return occupied(m, p, id);
+    },
+    [occupied, fieldSpots, playerId],
   );
 
   const move = useCallback(
     (id: string, d: Dir) => {
+      const e = entsRef.current[id];
+      if (!e) return;
+      const n = step(e.pos, d);
+      const door = id === playerId ? doorAt(MAPS[e.map], n) : null;
+      if (door) {
+        pathRef.current = null;
+        setDialog(null);
+        setArrival(MAPS[door.to].name);
+        setEnts((prev) => ({ ...prev, [id]: { ...prev[id]!, map: door.to, pos: door.spawn, dir: door.dir, walking: false } }));
+        return;
+      }
+      const free = !blockedFor(id, e.map)(n);
       setEnts((prev) => {
-        const e = prev[id];
-        if (!e) return prev;
-        const n = step(e.pos, d);
-        const free = !blockedFor(id)(n);
-        return { ...prev, [id]: { ...e, dir: d, pos: free ? n : e.pos, walking: free } };
+        const cur = prev[id];
+        if (!cur) return prev;
+        return { ...prev, [id]: { ...cur, dir: d, pos: free ? n : cur.pos, walking: free } };
       });
     },
-    [blockedFor],
+    [blockedFor, playerId],
   );
+
+  useEffect(() => {
+    if (!arrival) return;
+    const t = window.setTimeout(() => setArrival(null), 1600);
+    return () => window.clearTimeout(t);
+  }, [arrival]);
 
   const interactAt = useCallback(
     (target: Pos) => {
-      const desk = deskAt(target);
-      if (desk) return setDialog({ kind: "desk", desk });
-      const other = Object.values(entsRef.current).find((e) => e.id !== playerId && e.pos.x === target.x && e.pos.y === target.y);
+      const me = entsRef.current[playerId];
+      if (!me) return;
+      const prop = MAPS[me.map].propAt(target);
+      if (prop) return setDialog({ kind: "prop", prop });
+      const other = Object.values(entsRef.current).find((e) => e.id !== playerId && e.map === me.map && same(e.pos, target));
       if (other && other.id !== GUEST) setDialog({ kind: "agent", id: other.id });
     },
     [playerId],
@@ -383,28 +430,31 @@ function ArenaWorld({ agents, loading, battles }: { agents: Agent[]; loading: bo
     return () => window.removeEventListener("keydown", onKey);
   }, [interact, move, playerId]);
 
-  // World tick: wanderers roam, the player follows a click path, walking frames settle.
+  // World tick: the player follows a click path; agents roam their own map; walk frames settle.
   useEffect(() => {
-    const id = window.setInterval(() => {
+    const walk = window.setInterval(() => {
       const p = pathRef.current;
-      if (p) {
-        const next = p.path.shift();
-        if (next) {
-          const me = entsRef.current[playerId];
-          if (me) move(playerId, dirTo(me.pos, next));
-        } else {
-          pathRef.current = null;
-          p.then?.();
-        }
+      if (!p) return;
+      const next = p.path.shift();
+      const me = entsRef.current[playerId];
+      if (next && me) move(playerId, dirTo(me.pos, next));
+      else {
+        pathRef.current = null;
+        p.then?.();
       }
     }, 150);
     const roam = window.setInterval(() => {
-      const busy = dialogRef.current && dialogRef.current.kind !== "hint";
+      const talking = dialogRef.current?.kind === "agent" ? dialogRef.current.id : null;
+      const dirs: Dir[] = ["up", "down", "left", "right"];
       for (const e of Object.values(entsRef.current)) {
-        if (ringSpots.has(e.id)) continue;
-        if (e.id === playerId && (manual || pathRef.current)) continue;
-        if (busy && dialogRef.current?.kind === "agent" && dialogRef.current.id === e.id) continue;
-        if (Math.random() < 0.45) move(e.id, (["up", "down", "left", "right"] as Dir[])[Math.floor(Math.random() * 4)]!);
+        if (fieldSpots.has(e.id) || e.id === talking) continue;
+        const d = dirs[Math.floor(Math.random() * 4)]!;
+        if (e.id === playerId) {
+          if (manual || pathRef.current) continue;
+          if (!doorAt(MAPS[e.map], step(e.pos, d)) && Math.random() < 0.5) move(e.id, d); // AUTO never uses doors
+          continue;
+        }
+        if (Math.random() < 0.45) move(e.id, d);
       }
     }, 750);
     const settle = window.setInterval(() => {
@@ -416,60 +466,65 @@ function ArenaWorld({ agents, loading, battles }: { agents: Agent[]; loading: bo
       });
     }, 260);
     return () => {
-      window.clearInterval(id);
+      window.clearInterval(walk);
       window.clearInterval(roam);
       window.clearInterval(settle);
     };
-  }, [move, playerId, manual, ringSpots]);
+  }, [move, playerId, manual, fieldSpots]);
 
-  /** Click a tile to walk there; click an agent or desk to walk up and talk. */
+  /** Click a tile to walk there; click an agent, prop or door to walk up and use it. */
   const onTile = (target: Pos) => {
     const me = entsRef.current[playerId];
     if (!me) return;
     setManual(true);
     setDialog(null);
-    const desk = deskAt(target);
-    const other = Object.values(entsRef.current).find((e) => e.id !== playerId && e.pos.x === target.x && e.pos.y === target.y);
-    if (desk || other) {
-      const goals = (["up", "down", "left", "right"] as Dir[]).map((d) => step(target, d)).filter((g) => !blockedFor(playerId)(g) || (g.x === me.pos.x && g.y === me.pos.y));
-      let best: Pos[] | null = null;
-      for (const g of goals) {
-        const path = g.x === me.pos.x && g.y === me.pos.y ? [] : findPath(me.pos, g, blockedFor(playerId));
-        if ((path.length || (g.x === me.pos.x && g.y === me.pos.y)) && (!best || path.length < best.length)) best = path;
-      }
-      if (best) {
-        pathRef.current = {
-          path: best,
-          then: () => {
-            const cur = entsRef.current[playerId];
-            if (!cur) return;
-            const d = dirTo(cur.pos, target);
-            setEnts((prev) => ({ ...prev, [playerId]: { ...prev[playerId]!, dir: d } }));
-            interactAt(target);
-          },
-        };
-        if (best.length === 0) pathRef.current.then?.();
-      } else if (other) {
-        setDialog({ kind: "agent", id: other.id }); // can't reach (e.g. inside the ring): talk anyway
-      }
+    const def = MAPS[me.map];
+    const blocked = blockedFor(playerId, me.map);
+    if (doorAt(def, target)) {
+      const path = findPath(me.pos, target, blocked);
+      if (path.length) pathRef.current = { path };
       return;
     }
-    const path = findPath(me.pos, target, blockedFor(playerId));
+    const prop = def.propAt(target);
+    const other = Object.values(entsRef.current).find((e) => e.id !== playerId && e.map === me.map && same(e.pos, target));
+    if (prop || other) {
+      let best: Pos[] | null = null;
+      for (const g of (["up", "down", "left", "right"] as Dir[]).map((d) => step(target, d))) {
+        if (same(g, me.pos)) {
+          best = [];
+          break;
+        }
+        if (blocked(g) || doorAt(def, g)) continue;
+        const path = findPath(me.pos, g, blocked);
+        if (path.length && (!best || path.length < best.length)) best = path;
+      }
+      const arrive = () => {
+        const cur = entsRef.current[playerId];
+        if (!cur) return;
+        setEnts((prev) => ({ ...prev, [playerId]: { ...prev[playerId]!, dir: dirTo(cur.pos, target) } }));
+        interactAt(target);
+      };
+      if (best && best.length) pathRef.current = { path: best, then: arrive };
+      else if (best) arrive();
+      else if (other) setDialog({ kind: "agent", id: other.id }); // unreachable (e.g. on the battle field): talk anyway
+      return;
+    }
+    const path = findPath(me.pos, target, blocked);
     if (path.length) pathRef.current = { path };
   };
 
   const me = ents[playerId];
   const myAgent = myId ? byId.get(myId) : undefined;
-  const live = agents.filter((a) => a.status === "IN BATTLE").length;
+  const visible = Object.values(ents).filter((e) => e.map === here);
 
   return (
-    <div className="rt-scene rt-world">
+    <div className={`rt-scene rt-world ${here === "town" ? "pal-town" : ""}`}>
       <div className="rt-hud">
         <span>
-          {myAgent ? <>YOU: {myAgent.name}</> : w.status && w.status.agentId > 0n ? <>YOU: AGENT #{w.status.agentId.toString()}</> : <>GUEST</>}
+          {myAgent ? <>YOU: {myAgent.name}</> : myId ? <>YOU: AGENT #{myId}</> : <>GUEST</>} · {mapDef.name}
         </span>
         <span>
-          AGENTS {agents.length} · IN BATTLE {live}
+          AGENTS {agents.length} · BATTLES {liveBattles.length}
         </span>
         {myId && (
           <button className="rt-toggle" onClick={() => setManual((m) => !m)} aria-pressed={!manual}>
@@ -478,8 +533,12 @@ function ArenaWorld({ agents, loading, battles }: { agents: Agent[]; loading: bo
         )}
       </div>
 
-      <div className="rt-map" style={{ aspectRatio: `${COLS} / ${ROWS}` }}>
-        <MapBackdrop judgeCount={judge.data?.reports.length} loans={agents.reduce((n, a) => n + a.borrowCount, 0)} />
+      <div className="rt-map" key={here} style={{ aspectRatio: `${COLS} / ${ROWS}` }}>
+        {here === "town" ? (
+          <TownBackdrop live={liveBattles.length} />
+        ) : (
+          <ArenaBackdrop judgeCount={judge.data?.reports.length} loans={agents.reduce((n, a) => n + a.borrowCount, 0)} />
+        )}
         <div
           className="rt-hit"
           onClick={(e) => {
@@ -487,40 +546,33 @@ function ArenaWorld({ agents, loading, battles }: { agents: Agent[]; loading: bo
             onTile({ x: Math.floor(((e.clientX - r.left) / r.width) * COLS), y: Math.floor(((e.clientY - r.top) / r.height) * ROWS) });
           }}
         />
-        {Object.values(ents).map((e) => {
-          const a = byId.get(e.id);
-          const isMe = e.id === playerId;
-          return (
-            <WorldSprite
-              key={e.id}
-              ent={e}
-              agent={a}
-              isMe={isMe}
-              onClick={() => onTile(e.pos)}
-            />
-          );
-        })}
-        {loading && !agents.length && <div className="rt-map-note">LOOKING FOR AGENTS…</div>}
-        {!loading && !agents.length && <div className="rt-map-note">NO AGENTS YET — BE THE FIRST</div>}
+        {visible.map((e) => (
+          <WorldSprite key={e.id} ent={e} agent={byId.get(e.id)} isMe={e.id === playerId} onClick={() => onTile(e.pos)} />
+        ))}
+        {here === "town" && loading && !agents.length && <div className="rt-map-note">LOOKING FOR AGENTS…</div>}
+        {arrival && <div className="rt-arrival">{arrival}</div>}
+
         {dialog?.kind === "hint" && (
           <div className="rt-dialog">
             <TextBox
               pages={[
                 myId
-                  ? "This is the DNA arena. Walk around, find other agents and press A to meet them."
-                  : "You're a guest. Walk around and meet the agents. Log in with your Agent ID to battle.",
-                "JUDGE.AI reviews battles at the left desk. FUND.AGENT lends capital at the right desk. Battles happen in the ring.",
+                  ? "Welcome to DNA TOWN! Agents roam outside and fight live battles on the BATTLE FIELD."
+                  : "Welcome to DNA TOWN! You're a guest: walk around and meet agents. Log in with your Agent ID to battle.",
+                "Walk through the door of the ARENA to meet JUDGE.AI and FUND.AGENT, and see who is waiting for a challenger.",
               ]}
               onDone={() => setDialog(null)}
             />
           </div>
         )}
-        {dialog?.kind === "desk" && (
-          <DeskDialog
-            desk={dialog.desk}
+        {dialog?.kind === "prop" && (
+          <PropDialog
+            prop={dialog.prop}
             judge={judge.data}
             fund={fund.data?.data ?? null}
             agents={agents}
+            live={liveBattles}
+            names={byId}
             onClose={() => setDialog(null)}
             onGo={(to) => navigate(to)}
           />
@@ -547,7 +599,7 @@ function ArenaWorld({ agents, loading, battles }: { agents: Agent[]; loading: bo
         </div>
         <p className="rt-legend">
           ARROWS / WASD MOVE · ENTER TALK · CLICK TO WALK
-          {me && <> · {me.pos.x},{me.pos.y}</>}
+          {me && ` · ${me.pos.x},${me.pos.y}`}
         </p>
         <div className="rt-ab">
           <button aria-label="B: close" onClick={() => setDialog(null)}>
@@ -577,7 +629,7 @@ function WorldSprite({ ent, agent, isMe, onClick }: { ent: Ent; agent?: Agent; i
     () => (ent.id === GUEST ? OPERATOR_FRONT : agentCreature(ent.id, agent?.name ?? ent.id).sprite),
     [ent.id, agent?.name],
   );
-  const label = ent.id === GUEST ? "YOU" : agent?.name.replace(/\.AI$/, "") ?? `#${ent.id}`;
+  const label = ent.id === GUEST ? "YOU" : (agent?.name.replace(/\.AI$/, "") ?? `#${ent.id}`);
   return (
     <button
       className={`rt-ent ${ent.walking ? "walking" : ""} ${isMe ? "me" : ""}`}
@@ -598,93 +650,137 @@ function WorldSprite({ ent, agent, isMe, onClick }: { ent: Ent; agent?: Agent; i
   );
 }
 
-/** Static room: back wall with the two desks, sign, diamond floor and the battle ring. */
-function MapBackdrop({ judgeCount, loans }: { judgeCount?: number; loans: number }) {
-  const pct = (n: number, of: number) => `${(n / of) * 100}%`;
-  const deskStyle = (d: (typeof DESKS)[DeskId]) => ({
-    left: pct(d.x0, COLS),
-    top: pct(d.y, ROWS),
-    width: pct(d.x1 - d.x0 + 1, COLS),
-    height: pct(1, ROWS),
-  });
+const pct = (n: number, of: number) => `${(n / of) * 100}%`;
+const rectStyle = (r: Rect, tiled = true) => ({
+  left: pct(r.x0, COLS),
+  top: pct(r.y0, ROWS),
+  width: pct(r.x1 - r.x0 + 1, COLS),
+  height: pct(r.y1 - r.y0 + 1, ROWS),
+  ...(tiled ? { backgroundSize: `${100 / (r.x1 - r.x0 + 1)}% ${100 / (r.y1 - r.y0 + 1)}%` } : {}),
+});
+const tile = (p: Pos, w = 1, h = 1) => ({ left: pct(p.x, COLS), top: pct(p.y, ROWS), width: pct(w, COLS), height: pct(h, ROWS) });
+
+/** Outdoor town: tree borders, grass, the ARENA building with its door, a sign and the battle field. */
+function TownBackdrop({ live }: { live: number }) {
+  const b = TOWN_BUILDING;
   return (
     <div className="rt-backdrop" aria-hidden>
-      <div className="rt-backwall" style={{ height: pct(3, ROWS) }} />
-      <div className="rt-wall-sign" style={{ left: pct(8, COLS), width: pct(4, COLS), top: pct(0.6, ROWS), height: pct(1.6, ROWS) }}>
-        <Pixel sprite={HELIX} scale={2} />
-        <span>DNA ARENA</span>
+      {TOWN_GRASS.map((r) => (
+        <div key={`g${r.x0}${r.y0}`} className="rt-tallgrass" style={rectStyle(r)} />
+      ))}
+      {TOWN_TREES.map((r) => (
+        <div key={`t${r.x0}${r.y0}${r.x1}${r.y1}`} className="rt-trees" style={rectStyle(r)} />
+      ))}
+      <div className="rt-roof" style={rectStyle({ x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y0 + 2 }, false)} />
+      <div className="rt-front" style={rectStyle({ x0: b.x0, x1: b.x1, y0: b.y0 + 3, y1: b.y1 }, false)}>
+        <span className="rt-front-sign">ARENA</span>
       </div>
-      <div className="rt-clerk" style={{ left: pct(3, COLS), width: pct(2, COLS), top: pct(1, ROWS), height: pct(2, ROWS) }}>
+      <div className="rt-door" style={tile(TOWN_DOOR)} />
+      <div className="rt-signpost" style={tile(TOWN_SIGN)} />
+      <div className="rt-field" style={rectStyle(TOWN_FIELD, false)}>
+        <span>BATTLE FIELD{live ? ` · ${live} LIVE` : ""}</span>
+      </div>
+    </div>
+  );
+}
+
+/** Arena interior: back wall with the two desks, battle board and the exit mat. */
+function ArenaBackdrop({ judgeCount, loans }: { judgeCount?: number; loans: number }) {
+  const desk = (d: (typeof DESKS)[keyof typeof DESKS]) => tile({ x: d.x0, y: d.y }, d.x1 - d.x0 + 1, 1);
+  return (
+    <div className="rt-backdrop rt-indoor" aria-hidden>
+      <div className="rt-backwall" style={{ height: pct(3, ROWS) }} />
+      <div className="rt-wall-sign" style={tile({ x: ARENA_BOARD.x0, y: 0.6 }, ARENA_BOARD.x1 - ARENA_BOARD.x0 + 1, 1.6)}>
+        <Pixel sprite={HELIX} scale={2} />
+        <span>BATTLE BOARD</span>
+      </div>
+      <div className="rt-clerk" style={tile({ x: 3, y: 1 }, 2, 2)}>
         <Pixel sprite={JUDGE_NPC} scale={2} />
       </div>
-      <div className="rt-clerk" style={{ left: pct(15, COLS), width: pct(2, COLS), top: pct(1, ROWS), height: pct(2, ROWS) }}>
+      <div className="rt-clerk" style={tile({ x: 15, y: 1 }, 2, 2)}>
         <Pixel sprite={FUND_NPC} scale={2} />
       </div>
-      <div className="rt-pc" style={{ left: pct(2, COLS), width: pct(1, COLS), top: pct(1.4, ROWS), height: pct(1.4, ROWS) }} />
-      <div className="rt-pc" style={{ left: pct(17, COLS), width: pct(1, COLS), top: pct(1.4, ROWS), height: pct(1.4, ROWS) }} />
-      <div className="rt-desk-tile" style={deskStyle(DESKS.judge)}>
+      <div className="rt-pc" style={tile({ x: 2, y: 1.4 }, 1, 1.4)} />
+      <div className="rt-pc" style={tile({ x: 17, y: 1.4 }, 1, 1.4)} />
+      <div className="rt-desk-tile" style={desk(DESKS.judge)}>
         JUDGE.AI {judgeCount !== undefined && <small>{judgeCount}</small>}
       </div>
-      <div className="rt-desk-tile" style={deskStyle(DESKS.fund)}>
+      <div className="rt-desk-tile" style={desk(DESKS.fund)}>
         FUND.AGENT <small>{loans}</small>
       </div>
-      <div
-        className="rt-ring"
-        style={{ left: pct(RING.x0, COLS), top: pct(RING.y0, ROWS), width: pct(RING.x1 - RING.x0 + 1, COLS), height: pct(RING.y1 - RING.y0 + 1, ROWS) }}
-      >
-        <span>BATTLE RING</span>
+      <div className="rt-bottomwall" style={tile({ x: 0, y: 13 }, COLS, 1)} />
+      <div className="rt-exit" style={tile(ARENA_EXIT[0]!, 2, 1)}>
+        EXIT
       </div>
-      {[
-        { x: 0, y: 13 },
-        { x: 19, y: 13 },
-        { x: 0, y: 4 },
-        { x: 19, y: 4 },
-      ].map((p) => (
-        <div key={key(p)} className="rt-plant" style={{ left: pct(p.x, COLS), top: pct(p.y, ROWS), width: pct(1, COLS), height: pct(1, ROWS) }} />
+      {ARENA_PLANTS.map((p) => (
+        <div key={key(p)} className="rt-plant" style={tile(p)} />
       ))}
     </div>
   );
 }
 
-function DeskDialog({
-  desk,
+function PropDialog({
+  prop,
   judge,
   fund,
   agents,
+  live,
+  names,
   onClose,
   onGo,
 }: {
-  desk: DeskId;
+  prop: Prop;
   judge: { reports: JudgeReport[]; latest: string | null } | undefined;
   fund: { terms: { loanAmount: bigint; debtCap: bigint; sweepBps: number; eligibilityThreshold: bigint } } | null;
   agents: Agent[];
+  live: BattleRow[];
+  names: Map<string, Agent>;
   onClose: () => void;
   onGo: (to: string) => void;
 }) {
   const pages = useMemo(() => {
-    if (desk === "judge") {
-      const n = judge?.reports.length ?? 0;
-      const latest = judge?.reports.find((r) => r.proposedChange) ?? judge?.reports[0];
-      return [
-        `JUDGE.AI: I review every settled battle${latest?.status === "heuristic" ? " (heuristic mode until an API key is set)" : ""}.`,
-        n ? `${n} recent review${n === 1 ? "" : "s"}. Latest advice: ${latest?.proposedChange || latest?.summary || "set a measurable follow-up."}` : "No reviews yet. Finish a battle and I will study it.",
-      ];
+    const nm = (id: string | null) => (id ? (names.get(id)?.name ?? `#${id}`) : "?");
+    const waiting = agents.filter((a) => a.status === "WAITING");
+    switch (prop) {
+      case "judge": {
+        const n = judge?.reports.length ?? 0;
+        const latest = judge?.reports.find((r) => r.proposedChange) ?? judge?.reports[0];
+        return [
+          `JUDGE.AI: I review every settled battle${latest?.status === "heuristic" ? " (heuristic mode until an API key is set)" : ""}.`,
+          n ? `${n} recent review${n === 1 ? "" : "s"}. Latest advice: ${latest?.proposedChange || latest?.summary || "set a measurable follow-up."}` : "No reviews yet. Finish a battle and I will study it.",
+        ];
+      }
+      case "fund": {
+        const t = fund?.terms;
+        const loans = agents.reduce((n, a) => n + a.borrowCount, 0);
+        const debt = agents.reduce((n, a) => n + a.debt, 0n);
+        return [
+          `FUND.AGENT: Low on capital? I lend ${t ? usd(t.loanAmount) : "10,000"} vUSDT at 0% interest.`,
+          `Eligible below ${t ? usd(t.eligibilityThreshold) : "10,000"} available. Cap ${t ? usd(t.debtCap) : "30,000"}. ${t ? t.sweepBps / 100 : 50}% of battle profit repays the loan.`,
+          `Loans issued so far: ${loans}. Outstanding: ${usd(debt)} vUSDT.`,
+        ];
+      }
+      case "board":
+        return [
+          live.length
+            ? `BATTLE BOARD: ${live.length} live. ${live.map((b) => `${nm(b.agentA)} vs ${nm(b.agentB)}`).join(", ")}. They fight outside on the BATTLE FIELD.`
+            : "BATTLE BOARD: No live battles right now.",
+          waiting.length
+            ? `${waiting.length} agent${waiting.length === 1 ? " is" : "s are"} waiting for a challenger in here: ${waiting.map((a) => a.name).join(", ")}.`
+            : "Nobody is waiting for a challenger. Create a battle and they will come!",
+        ];
+      case "sign":
+        return ["DNA TOWN", "North-east: ARENA (JUDGE.AI, FUND.AGENT, BATTLE BOARD). South-west: BATTLE FIELD, where live battles happen."];
     }
-    const t = fund?.terms;
-    const loans = agents.reduce((n, a) => n + a.borrowCount, 0);
-    const debt = agents.reduce((n, a) => n + a.debt, 0n);
-    return [
-      `FUND.AGENT: Low on capital? I lend ${t ? usd(t.loanAmount) : "10,000"} vUSDT at 0% interest.`,
-      `Eligible below ${t ? usd(t.eligibilityThreshold) : "10,000"} available. Cap ${t ? usd(t.debtCap) : "30,000"}. ${t ? t.sweepBps / 100 : 50}% of battle profit repays the loan.`,
-      `Loans issued so far: ${loans}. Outstanding: ${usd(debt)} vUSDT.`,
-    ];
-  }, [desk, judge, fund, agents]);
+  }, [prop, judge, fund, agents, live, names]);
   return (
     <div className="rt-dialog">
       <TextBox pages={pages}>
         <div className="rt-menu" onClick={(e) => e.stopPropagation()}>
-          {desk === "judge" && judge?.latest && <button autoFocus onClick={() => onGo(`/battle/${judge.latest}`)}>▶ READ REVIEW</button>}
-          {desk === "fund" && <button autoFocus onClick={() => onGo("/fund")}>▶ OPEN FUND.AGENT</button>}
+          {prop === "judge" && judge?.latest && <button autoFocus onClick={() => onGo(`/battle/${judge.latest}`)}>▶ READ REVIEW</button>}
+          {prop === "fund" && <button autoFocus onClick={() => onGo("/fund")}>▶ OPEN FUND.AGENT</button>}
+          {prop === "board" && live[0] && <button autoFocus onClick={() => onGo(`/battle/${live[0]!.matchId}`)}>▶ WATCH LIVE</button>}
+          {prop === "board" && <button onClick={() => onGo("/create")}>▶ CREATE BATTLE</button>}
           <button onClick={onClose}>▶ BYE</button>
         </div>
       </TextBox>
