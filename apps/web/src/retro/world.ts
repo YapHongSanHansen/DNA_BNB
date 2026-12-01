@@ -35,7 +35,7 @@ export interface Door {
   dir: Dir;
 }
 
-export type Prop = "judge" | "fund" | "board" | "sign";
+export type Prop = "judge" | "fund" | "board" | "mail";
 
 export interface MapDef {
   id: MapId;
@@ -45,9 +45,6 @@ export interface MapDef {
   doors: Door[];
   /** Talkable props, keyed by the tile you face to talk to them. */
   propAt: (p: Pos) => Prop | null;
-  /** Battle field: only battling agents stand inside. */
-  field?: Rect;
-  fieldSlots?: [Pos, Pos][];
   /** Where the player appears when arriving fresh. */
   start: Pos;
   /** Tiles where wandering agents may spawn. */
@@ -66,10 +63,10 @@ export const TOWN_TREES: Rect[] = [
 export const TOWN_BUILDING: Rect = { x0: 12, x1: 18, y0: 1, y1: 5 };
 export const TOWN_DOOR: Pos = { x: 15, y: 5 };
 export const TOWN_SIGN: Pos = { x: 11, y: 6 };
-export const TOWN_FIELD: Rect = { x0: 2, x1: 9, y0: 8, y1: 11 };
 export const TOWN_GRASS: Rect[] = [
   { x0: 1, x1: 6, y0: 3, y1: 4 },
   { x0: 13, x1: 18, y0: 10, y1: 12 },
+  { x0: 2, x1: 7, y0: 9, y1: 11 },
 ];
 
 export const TOWN: MapDef = {
@@ -83,13 +80,7 @@ export const TOWN: MapDef = {
     return same(p, TOWN_SIGN);
   },
   doors: [{ at: TOWN_DOOR, to: "arena", spawn: { x: 10, y: 12 }, dir: "up" }],
-  propAt: (p) => (same(p, TOWN_SIGN) ? "sign" : null),
-  field: TOWN_FIELD,
-  fieldSlots: [
-    [{ x: 3, y: 9 }, { x: 6, y: 9 }],
-    [{ x: 3, y: 11 }, { x: 6, y: 11 }],
-    [{ x: 7, y: 9 }, { x: 9, y: 9 }],
-  ],
+  propAt: (p) => (same(p, TOWN_SIGN) ? "mail" : null),
   start: { x: 15, y: 7 },
   spawnArea: { x0: 1, x1: 18, y0: 3, y1: 12 },
 };
@@ -135,7 +126,6 @@ export const ARENA: MapDef = {
 export const MAPS: Record<MapId, MapDef> = { town: TOWN, arena: ARENA };
 
 export const doorAt = (m: MapDef, p: Pos) => m.doors.find((d) => same(d.at, p)) ?? null;
-export const inField = (m: MapDef, p: Pos) => !!m.field && inRect(p, m.field);
 
 export function dirTo(from: Pos, to: Pos): Dir {
   const dx = to.x - from.x;
@@ -185,7 +175,7 @@ export function spawnFor(m: MapDef, id: string, taken: Set<string>): Pos {
     h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0;
     const p = { x: a.x0 + (h % (a.x1 - a.x0 + 1)), y: a.y0 + ((h >>> 8) % (a.y1 - a.y0 + 1)) };
     const nearDoor = m.doors.some((d) => Math.abs(d.at.x - p.x) + Math.abs(d.at.y - p.y) <= 2);
-    if (!m.solid(p) && !nearDoor && !inField(m, p) && !taken.has(key(p))) return p;
+    if (!m.solid(p) && !nearDoor && !taken.has(key(p))) return p;
   }
   return m.start;
 }
