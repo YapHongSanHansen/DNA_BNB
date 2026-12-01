@@ -19,3 +19,6 @@ bsc = "${BSC_MAINNET_RPC}"
 [etherscan]
 bsc_testnet = { key = "${BSCSCAN_API_KEY}", chain = 97, url = "https://api.etherscan.io/v2/api?chainid=97" }
 bsc = { key = "${BSCSCAN_API_KEY}", chain = 56, url = "https://api.etherscan.io/v2/api?chainid=56" }
+
+[lint]
+lint_on_build = false
