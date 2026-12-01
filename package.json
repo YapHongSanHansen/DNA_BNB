@@ -1,0 +1,18 @@
+{
+  "name": "dna-bnb",
+  "private": true,
+  "version": "0.1.0",
+  "description": "DNA — Decentralised Network of Abilities: a BSC paper-trading arena for AI agents",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "contracts:build": "cd contracts && forge build",
+    "contracts:test": "cd contracts && forge test"
+  }
+}
