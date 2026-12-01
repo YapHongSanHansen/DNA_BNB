@@ -1,0 +1,26 @@
+{
+  "name": "@dna/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DNA indexer and DNA Intelligence API",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "index": "tsx src/main.ts --index-only",
+    "serve": "tsx src/main.ts --serve-only",
+    "once": "tsx src/main.ts --once",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@dna/sdk": "*",
+    "@hono/node-server": "2.1.11",
+    "hono": "4.13.23",
+    "viem": "2.21.54"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.2",
+    "tsx": "4.19.2",
+    "typescript": "5.7.2"
+  }
+}
