@@ -70,6 +70,26 @@ export const OPERATOR_BACK: Sprite = [
   "322222222222222222222223",
 ];
 
+/** Guest operator, top-down front view (16x16) for walking around the arena. */
+export const OPERATOR_FRONT: Sprite = [
+  ".....333333.....",
+  "...3322222233...",
+  "..322222222223..",
+  ".33333333333333.",
+  "..311111111113..",
+  "..313111111313..",
+  "..311111111113..",
+  "...3111331113...",
+  "....33111133....",
+  "..333222222333..",
+  ".32222322322223.",
+  "3122223223222213",
+  "3112222332222113",
+  ".33222222222233.",
+  "..322233332223..",
+  "..33333..33333..",
+];
+
 /** Judge.ai clerk behind the counter: visor bot with a balance emblem. */
 export const JUDGE_NPC: Sprite = [
   ".....33333333.....",
