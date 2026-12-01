@@ -38,7 +38,7 @@ export function Battle() {
     return (
       <div className="card">
         {battle.error instanceof NotFoundError ? (
-          <Empty title="Match not found" action={<Link className="btn sm" to="/">Back to the arena</Link>}>
+          <Empty title="Match not found" action={<Link className="btn sm" to="/arena">Back to the arena</Link>}>
             No match with this id exists on the DNA arena contract.
           </Empty>
         ) : (
