@@ -1,0 +1,18 @@
+{
+  "DNAAgentRegistry": "0x2039154e0cAf2769e0305A0c45058C5211beAC0d",
+  "DNAArena": "0x0E3B745EC3bEF465DE96b91d92a400a18381F3e4",
+  "DNAPriceOracle": "0x6AB846385D353541E3c25Cae3d368BCbe9E78c32",
+  "DNATreasury": "0xa3c898f25079A8810b4d1331CE5050Fc4287f091",
+  "FundAgent": "0x1bdC535771368e62e3F51c7E040DF9D7d0053238",
+  "agentId": "0x868498005a24DcA2eA4df957108f51F991903729",
+  "backupKeeper": "0x30F3EfbeFf8E756b0C52122383CD5688E07C24d1",
+  "chainId": 97,
+  "mockAgentId": true,
+  "mockPyth": true,
+  "owner": "0x074b2690c3eC00dD046bC1AB4b04AC44d8310b1c",
+  "primaryKeeper": "0x074b2690c3eC00dD046bC1AB4b04AC44d8310b1c",
+  "pyth": "0xB4C83Fcf5b1aa4E980Fe8f31d34Bb69200C0588b",
+  "rulesetDemo": 2,
+  "rulesetSpec": 1,
+  "startBlock": 145956127
+}
