@@ -83,7 +83,7 @@ Readiness receipt = keeper key's EIP-191 signature of `readinessDigest(ctx, matc
 {
   "judgeVersion": "judge-v1",
   "status": "complete | heuristic | incomplete",
-  "model": "claude-opus-5-5 | heuristic",
+  "model": "claude-opus-5-5 | <JUDGE_LLM_MODEL, e.g. qwen/qwen3.7-flash> | heuristic",
   "generatedAt": "ISO-8601",
   "matchId": "0x…", "side": 0, "agentId": "1",
   "metadataVersion": 1, "modelId": "claude-opus-5-5", "strategyVersion": "v1",

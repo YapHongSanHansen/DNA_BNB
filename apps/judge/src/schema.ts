@@ -46,7 +46,8 @@ export const JudgeReportSchema = z
   .object({
     judgeVersion: z.literal(JUDGE_VERSION),
     status: z.enum(["complete", "heuristic", "incomplete"]),
-    model: z.enum([CLAUDE_MODEL, "heuristic"]),
+    /** CLAUDE_MODEL, the JUDGE_LLM_MODEL id (e.g. "qwen/qwen3.7-flash"), or "heuristic". */
+    model: z.string().min(1),
     generatedAt: z.iso.datetime(),
     matchId: hex32,
     side: z.union([z.literal(0), z.literal(1)]),

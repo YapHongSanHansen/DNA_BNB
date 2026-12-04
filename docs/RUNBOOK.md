@@ -45,6 +45,8 @@ npm run propose -w @dna/judge -- --agent <agentId> --ruleset 2 # proposes the ne
 
 With `ANTHROPIC_API_KEY` set these use **Claude Opus 5.5** (`claude-opus-5-5`). Without it they run a deterministic heuristic that is clearly labelled `heuristic` and never presented as Judge.ai.
 
+Judge.ai (not the strategy agent) can instead use any OpenAI-compatible endpoint: set `JUDGE_LLM_BASE_URL`, `JUDGE_LLM_API_KEY` and `JUDGE_LLM_MODEL` (e.g. `https://llm.grafilab.ai/v1` with `qwen/qwen3.7-flash`). When set, this takes priority over `ANTHROPIC_API_KEY` for Judge.ai, and the report's `model` field records that model id.
+
 ## 5. Frontend
 
 ```bash

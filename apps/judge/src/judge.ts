@@ -4,8 +4,9 @@
  *   npm run judge -- <matchId> [--offline] [--dry-run] [--side 0|1] [--force]
  *                    [--evidence-file f.json] [--save-evidence f.json] [--from-block n]
  *
- * Claude path (ANTHROPIC_API_KEY set): claude-opus-5-5 structured review. Heuristic path
- * (no key or --offline): deterministic rule-based review labelled `heuristic` — not Judge.ai.
+ * OpenAI-compatible path (JUDGE_LLM_BASE_URL/API_KEY/MODEL set, e.g. Grafilab Qwen) takes
+ * priority; otherwise the Claude path (ANTHROPIC_API_KEY set): claude-opus-5-5 structured review.
+ * Heuristic path (no key or --offline): deterministic rule-based review labelled `heuristic` — not Judge.ai.
  * Output: DNA_DATA_DIR/judge/{matchId}-{side}.json (docs/INTERFACES.md).
  *
  * The judge has no tools: it reads public chain data and writes a local file. It cannot sign
@@ -26,7 +27,16 @@ import {
   UNTRUSTED_RULES,
   UNTRUSTED_TAG,
   type StructuredRequest,
+  type StructuredResult,
 } from "./claude.js";
+import {
+  buildOpenAIRequest,
+  describeLlmError,
+  judgeLlmConfig,
+  runOpenAIStructured,
+  type LlmConfig,
+  type OpenAIRequest,
+} from "./openai-compat.js";
 import { chainId, dataDir, deployment, hasAnthropicKey, isMain, loadEnv, parseArgs, publicClient, toJson } from "./env.js";
 import { collectEvidence, type BattleEvidence, type EvidenceRef, type RoundEvidence, type SideEvidence } from "./evidence.js";
 import {
@@ -384,8 +394,14 @@ export function buildJudgeRequest(ev: BattleEvidence, side: 0 | 1): StructuredRe
   return buildStructuredRequest({ system, messages: [{ role: "user", content: user }], schema: JudgeModelOutputSchema });
 }
 
-/** Merges Claude's judgement onto the computed facts. Unknown round indices are dropped. */
-export function assembleClaudeReport(ev: BattleEvidence, side: 0 | 1, out: JudgeModelOutput, now = new Date()): JudgeReport {
+/** Builds the Judge.ai request for an OpenAI-compatible provider (JUDGE_LLM_*). */
+export function buildJudgeOpenAIRequest(ev: BattleEvidence, side: 0 | 1, model: string): OpenAIRequest {
+  const { system, user } = buildJudgePrompt(ev, side);
+  return buildOpenAIRequest({ model, system, user, schema: JudgeModelOutputSchema, name: "judge_review" });
+}
+
+/** Merges the model's judgement onto the computed facts. Unknown round indices are dropped. */
+export function assembleClaudeReport(ev: BattleEvidence, side: 0 | 1, out: JudgeModelOutput, now = new Date(), model: string = CLAUDE_MODEL): JudgeReport {
   const core = reportCore(ev, side, now);
   core.rounds = core.rounds.map((r) => {
     const m = out.rounds.find((x) => x.round === r.round);
@@ -398,46 +414,62 @@ export function assembleClaudeReport(ev: BattleEvidence, side: 0 | 1, out: Judge
     ...core,
     dataGaps,
     status: ev.status === "TechnicalNoContest" ? "incomplete" : "complete",
-    model: CLAUDE_MODEL,
+    model,
     summary: out.summary,
     proposedChange: out.proposedChange,
     measurableFollowUp: { ...out.measurableFollowUp, sampleSize: Math.max(0, Math.round(out.measurableFollowUp.sampleSize)) },
   });
 }
 
-/** An `incomplete` Claude-path report carrying the computed facts and the reason. */
-export function incompleteReport(ev: BattleEvidence, side: 0 | 1, reason: string, now = new Date()): JudgeReport {
+/** An `incomplete` model-path report carrying the computed facts and the reason. */
+export function incompleteReport(ev: BattleEvidence, side: 0 | 1, reason: string, now = new Date(), model: string = CLAUDE_MODEL): JudgeReport {
   const core = reportCore(ev, side, now);
   return JudgeReportSchema.parse({
     ...core,
     dataGaps: [...core.dataGaps, reason],
     status: "incomplete",
-    model: CLAUDE_MODEL,
+    model,
     summary: `Judge.ai review unavailable: ${reason}. Computed facts only; re-run the judge to complete it.`,
     proposedChange: "",
     measurableFollowUp: null,
   });
 }
 
+/** Turns a classified model reply into a report (complete, or incomplete with the reason). */
+function reportFromResult(ev: BattleEvidence, side: 0 | 1, res: StructuredResult<JudgeModelOutput>, model: string): JudgeReport {
+  if (res.kind === "refusal") {
+    return incompleteReport(ev, side, `refusal (category: ${res.category ?? "none"}${res.explanation ? `; ${res.explanation}` : ""})`, undefined, model);
+  }
+  if (res.kind === "invalid") return incompleteReport(ev, side, `unusable model output: ${res.reason}`, undefined, model);
+  let report: JudgeReport;
+  try {
+    report = assembleClaudeReport(ev, side, res.value, undefined, model);
+  } catch (e) {
+    return incompleteReport(ev, side, `model output did not fit the report schema: ${e instanceof Error ? e.message.slice(0, 300) : String(e)}`, undefined, model);
+  }
+  if (res.servedBy !== model) report.dataGaps.push(`served by fallback model ${res.servedBy}`);
+  return report;
+}
+
 export async function claudeReview(client: Anthropic, ev: BattleEvidence, side: 0 | 1): Promise<JudgeReport> {
   const req = buildJudgeRequest(ev, side);
   try {
-    const res = await runStructured(client, req, JudgeModelOutputSchema);
-    if (res.kind === "refusal") {
-      return incompleteReport(ev, side, `refusal (category: ${res.category ?? "none"}${res.explanation ? `; ${res.explanation}` : ""})`);
-    }
-    if (res.kind === "invalid") return incompleteReport(ev, side, `unusable model output: ${res.reason}`);
-    let report: JudgeReport;
-    try {
-      report = assembleClaudeReport(ev, side, res.value);
-    } catch (e) {
-      return incompleteReport(ev, side, `model output did not fit the report schema: ${e instanceof Error ? e.message.slice(0, 300) : String(e)}`);
-    }
-    if (res.servedBy !== CLAUDE_MODEL) report.dataGaps.push(`served by fallback model ${res.servedBy}`);
-    return report;
+    return reportFromResult(ev, side, await runStructured(client, req, JudgeModelOutputSchema), CLAUDE_MODEL);
   } catch (e) {
     const api = describeApiError(e);
     if (api) return incompleteReport(ev, side, `Judge.ai request failed: ${api}`);
+    throw e; // programmer error
+  }
+}
+
+/** Judge.ai review through an OpenAI-compatible provider (JUDGE_LLM_*). Never throws on provider failure. */
+export async function openaiReview(cfg: LlmConfig, ev: BattleEvidence, side: 0 | 1, fetchImpl: typeof fetch = fetch): Promise<JudgeReport> {
+  const req = buildJudgeOpenAIRequest(ev, side, cfg.model);
+  try {
+    return reportFromResult(ev, side, await runOpenAIStructured(cfg, req, JudgeModelOutputSchema, fetchImpl), cfg.model);
+  } catch (e) {
+    const api = describeLlmError(e);
+    if (api) return incompleteReport(ev, side, `Judge.ai request failed: ${api}`, undefined, cfg.model);
     throw e; // programmer error
   }
 }
@@ -500,9 +532,14 @@ async function main(): Promise<number> {
   }
   if (typeof flags["save-evidence"] === "string") writeFileSync(flags["save-evidence"], toJson(ev) + "\n");
 
+  const llm = flags.offline ? null : judgeLlmConfig();
+
   if (flags["dry-run"]) {
     for (const side of sides) {
-      console.log(toJson({ side, request: requestBodyForDisplay(buildJudgeRequest(ev, side)) }));
+      const request = llm
+        ? { url: `${llm.baseUrl}/chat/completions`, body: buildJudgeOpenAIRequest(ev, side, llm.model) }
+        : requestBodyForDisplay(buildJudgeRequest(ev, side));
+      console.log(toJson({ side, request }));
     }
     console.error("[judge] dry run: no request sent, no report written");
     return 0;
@@ -513,12 +550,14 @@ async function main(): Promise<number> {
     return 0;
   }
 
-  const useClaude = !flags.offline && hasAnthropicKey();
-  if (!useClaude) console.error(`[judge] ${flags.offline ? "--offline" : "ANTHROPIC_API_KEY not set"}: writing heuristic (non-Judge.ai) reviews`);
+  // Provider order: JUDGE_LLM_* (OpenAI-compatible) > ANTHROPIC_API_KEY (Claude) > heuristic.
+  const useClaude = !flags.offline && !llm && hasAnthropicKey();
+  if (llm) console.error(`[judge] Judge.ai via ${llm.baseUrl} (${llm.model})`);
+  else if (!useClaude) console.error(`[judge] ${flags.offline ? "--offline" : "no JUDGE_LLM_API_KEY or ANTHROPIC_API_KEY"}: writing heuristic (non-Judge.ai) reviews`);
   const client = useClaude ? new Anthropic() : null;
 
   for (const side of sides) {
-    const report = client ? await claudeReview(client, ev, side) : heuristicReview(ev, side);
+    const report = llm ? await openaiReview(llm, ev, side) : client ? await claudeReview(client, ev, side) : heuristicReview(ev, side);
     const res = writeReport(report, Boolean(flags.force));
     console.log(`${res.written ? "wrote" : "kept"} ${res.path} [status=${report.status} model=${report.model} outcome=${report.outcome}]${res.reason ? ` — ${res.reason}` : ""}`);
   }
